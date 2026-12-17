@@ -12,6 +12,7 @@
 #include <driver.h>
 #include <linux/types.h>
 #include <linux/if_ether.h>
+#include <linux/build_bug.h>
 #include <param.h>
 #include <malloc.h>
 #include <stdlib.h>
@@ -377,6 +378,26 @@ static inline struct ethaddr ethaddr_from_bytes(const void *bytes)
 	memcpy(ethaddr.addr, bytes, ETH_ALEN);
 	return ethaddr;
 }
+
+/**
+ * ethaddr_from_words - Construct an Ethernet address from two encoded words
+ * @first: word containing the first bytes of the address
+ * @second: word containing the remaining bytes of the address
+ *
+ * Pass a 32-bit and a 16-bit word in wire order (in either size order),
+ * using cpu_to_leXX() or cpu_to_beXX() for each word's byte order.
+ *
+ * Return: The resulting Ethernet address.
+ */
+#define ethaddr_from_words(first, second) ({				\
+	__auto_type __first = (first);					\
+	__auto_type __second = (second);				\
+	struct ethaddr __ethaddr;					\
+	static_assert(sizeof(__first) + sizeof(__second) == ETH_ALEN);	\
+	memcpy(__ethaddr.addr, &__first, sizeof(__first));		\
+	memcpy(__ethaddr.addr + sizeof(__first), &__second, sizeof(__second)); \
+	__ethaddr;							\
+})
 
 /**
  * is_zero_ethaddr - Determine if give Ethernet address is all zeros.

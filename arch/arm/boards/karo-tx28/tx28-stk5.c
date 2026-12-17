@@ -343,8 +343,7 @@ static int register_persistent_environment(void)
 
 static void tx28_get_ethaddr(void)
 {
-	u32 buf[2];	/* to make use of cpu_to_be32 */
-	__be32 words[2];
+	u32 buf[2];
 	struct ethaddr ethaddr;
 	int ret;
 
@@ -352,10 +351,7 @@ static void tx28_get_ethaddr(void)
 	if (ret != 8)
 		return;
 
-	words[0] = cpu_to_be32(buf[0]);
-	words[1] = cpu_to_be32(buf[1]);
-
-	ethaddr = ethaddr_from_bytes(words);
+	ethaddr = ethaddr_from_words(cpu_to_be32(buf[0]), cpu_to_be16(buf[1] >> 16));
 	eth_register_ethaddr(0, &ethaddr);
 }
 

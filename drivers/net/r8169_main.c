@@ -2774,19 +2774,17 @@ static void rtl8169_cleanup(struct rtl8169_private *tp)
 	rtl_hw_reset(tp);
 }
 
-static void rtl_read_mac_address(struct rtl8169_private *tp,
-				 u8 ethaddr[ETH_ALEN])
+static void rtl_read_mac_address(struct rtl8169_private *tp, struct ethaddr *ethaddr)
 {
 	/* Get MAC address */
 	if (rtl_is_8168evl_up(tp) && tp->mac_version != RTL_GIGA_MAC_VER_34) {
-		u32 value;
+		u32 low, high;
 
-		value = rtl_eri_read(tp, 0xe0);
-		put_unaligned_le32(value, ethaddr);
-		value = rtl_eri_read(tp, 0xe4);
-		put_unaligned_le16(value, ethaddr + 4);
+		low = rtl_eri_read(tp, 0xe0);
+		high = rtl_eri_read(tp, 0xe4);
+		*ethaddr = ethaddr_from_words(cpu_to_le32(low), cpu_to_le16(high));
 	} else if (rtl_is_8125(tp)) {
-		rtl_read_mac_from_reg(tp, ethaddr, MAC0_BKP);
+		rtl_read_mac_from_reg(tp, ethaddr->addr, MAC0_BKP);
 	}
 }
 
@@ -3069,11 +3067,11 @@ static int rtl8169_get_ethaddr(struct eth_device *edev, struct ethaddr *ethaddr)
 {
 	struct rtl8169_private *tp = edev->priv;
 
-	rtl_read_mac_address(tp, ethaddr->addr);
+	rtl_read_mac_address(tp, ethaddr);
 	if (is_valid_ethaddr(ethaddr))
 		return 0;
 
-	rtl_read_mac_address(tp, ethaddr->addr);
+	rtl_read_mac_address(tp, ethaddr);
 	if (is_valid_ethaddr(ethaddr))
 		return 0;
 

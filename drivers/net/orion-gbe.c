@@ -322,17 +322,11 @@ static int port_set_ethaddr(struct eth_device *edev, const struct ethaddr *ethad
 static int port_get_ethaddr(struct eth_device *edev, struct ethaddr *ethaddr)
 {
 	struct port_priv *port = edev->priv;
-	u32 reg;
+	u32 high, low;
 
-	reg = readl(port->regs + PORT_MACAH);
-	ethaddr->addr[0] = (u8)(reg >> 24) & 0xff;
-	ethaddr->addr[1] = (u8)(reg >> 16) & 0xff;
-	ethaddr->addr[2] = (u8)(reg >> 8) & 0xff;
-	ethaddr->addr[3] = (u8)reg & 0xff;
-
-	reg = readl(port->regs + PORT_MACAL);
-	ethaddr->addr[4] = (u8)(reg >> 8) & 0xff;
-	ethaddr->addr[5] = (u8)reg & 0xff;
+	high = readl(port->regs + PORT_MACAH);
+	low = readl(port->regs + PORT_MACAL);
+	*ethaddr = ethaddr_from_words(cpu_to_be32(high), cpu_to_be16(low));
 
 	return 0;
 }

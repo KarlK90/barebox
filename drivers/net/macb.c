@@ -552,12 +552,7 @@ static int macb_get_ethaddr(struct eth_device *edev, struct ethaddr *ethaddr)
 		bottom = macb_or_gem_readl(macb, SA1B + i * 8);
 		top = macb_or_gem_readl(macb, SA1T + i * 8);
 
-		reg_ethaddr.addr[0] = bottom & 0xff;
-		reg_ethaddr.addr[1] = (bottom >> 8) & 0xff;
-		reg_ethaddr.addr[2] = (bottom >> 16) & 0xff;
-		reg_ethaddr.addr[3] = (bottom >> 24) & 0xff;
-		reg_ethaddr.addr[4] = top & 0xff;
-		reg_ethaddr.addr[5] = (top >> 8) & 0xff;
+		reg_ethaddr = ethaddr_from_words(cpu_to_le32(bottom), cpu_to_le16(top));
 
 		if (is_valid_ethaddr(&reg_ethaddr)) {
 			*ethaddr = reg_ethaddr;

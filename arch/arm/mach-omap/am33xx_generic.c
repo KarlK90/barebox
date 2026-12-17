@@ -199,12 +199,7 @@ int am33xx_register_ethaddr(int eth_id, int mac_id)
 
 	mac_lo = readl(mac_id_low);
 	mac_hi = readl(mac_id_high);
-	ethaddr.addr[0] = mac_hi & 0xff;
-	ethaddr.addr[1] = (mac_hi & 0xff00) >> 8;
-	ethaddr.addr[2] = (mac_hi & 0xff0000) >> 16;
-	ethaddr.addr[3] = (mac_hi & 0xff000000) >> 24;
-	ethaddr.addr[4] = mac_lo & 0xff;
-	ethaddr.addr[5] = (mac_lo & 0xff00) >> 8;
+	ethaddr = ethaddr_from_words(cpu_to_le32(mac_hi), cpu_to_le16(mac_lo));
 
 	if (is_valid_ethaddr(&ethaddr)) {
 		eth_register_ethaddr(eth_id, &ethaddr);
