@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2009 Carlo Caione <carlo@carlocaione.org>
 
 #include <mach/bcm283x/mbox.h>
+#include <linux/if_ether.h>
 #include <linux/printk.h>
 #include "lowlevel.h"
 
@@ -38,7 +39,7 @@ ssize_t rpi_get_arm_mem(void)
 	return msg->get_arm_mem.body.resp.mem_size;
 }
 
-int rpi_get_usbethaddr(u8 mac[6])
+int rpi_get_usbethaddr(struct ethaddr *ethaddr)
 {
 	BCM2835_MBOX_STACK_ALIGN(struct msg_get_mac_address, msg);
 	int ret;
@@ -52,7 +53,7 @@ int rpi_get_usbethaddr(u8 mac[6])
 		return ret;
 	}
 
-	memcpy(mac, msg->get_mac_address.body.resp.mac, 6);
+	memcpy(ethaddr->addr, msg->get_mac_address.body.resp.mac, ETH_ALEN);
 	return 0;
 }
 

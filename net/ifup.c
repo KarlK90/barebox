@@ -62,9 +62,9 @@ static int source_env_network(struct eth_device *edev)
 		"linuxdevname",
 	};
 	IPaddr_t ipaddr, netmask, gateway, serverip;
-	unsigned char ethaddr[6];
+	struct ethaddr ethaddr;
 	char *file;
-	const char *ethaddrstr, *modestr, *linuxdevname;
+	const char *ethaddr_str, *modestr, *linuxdevname;
 	int ret, mode, ethaddr_valid = 0, i;
 
 	file = basprintf("/env/network/%s", edev->devname);
@@ -91,11 +91,11 @@ static int source_env_network(struct eth_device *edev)
 	gateway = getenv_ip("gateway");
 	serverip = getenv_ip("serverip");
 	linuxdevname = getenv("linuxdevname");
-	ethaddrstr = getenv("ethaddr");
-	if (ethaddrstr && *ethaddrstr) {
-		ret = string_to_ethaddr(ethaddrstr, ethaddr);
+	ethaddr_str = getenv("ethaddr");
+	if (ethaddr_str && *ethaddr_str) {
+		ret = string_to_ethaddr(ethaddr_str, &ethaddr);
 		if (ret) {
-			dev_err(&edev->dev, "Cannot parse ethaddr \"%s\"\n", ethaddrstr);
+			dev_err(&edev->dev, "Cannot parse ethaddr \"%s\"\n", ethaddr_str);
 			ret = -EINVAL;
 			goto out;
 		}
@@ -122,7 +122,7 @@ static int source_env_network(struct eth_device *edev)
 	edev->global_mode = mode;
 
 	if (ethaddr_valid)
-		memcpy(edev->ethaddr, ethaddr, 6);
+		edev->ethaddr = ethaddr;
 
 	if (mode == ETH_MODE_STATIC) {
 		net_set_ip(edev, ipaddr);

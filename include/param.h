@@ -14,6 +14,7 @@
 
 struct device;
 struct file_list;
+struct ethaddr;
 typedef uint32_t          IPaddr_t;
 
 enum param_type {
@@ -100,10 +101,10 @@ struct param_d *bobject_add_param_ip(bobject_t bobj, const char *name,
 				 int (*get)(struct param_d *p, void *priv),
 				 IPaddr_t *ip, void *priv);
 
-struct param_d *bobject_add_param_mac(bobject_t bobj, const char *name,
+struct param_d *bobject_add_param_ethaddr(bobject_t bobj, const char *name,
 				  int (*set)(struct param_d *p, void *priv),
 				  int (*get)(struct param_d *p, void *priv),
-				  u8 *mac, void *priv);
+				  struct ethaddr *ethaddr, void *priv);
 
 struct param_d *bobject_add_param_file_list(bobject_t bobj, const char *name,
 					int (*set)(struct param_d *p, void *priv),
@@ -228,11 +229,11 @@ static inline struct param_d *bobject_add_param_ip(bobject_t bobj,
 	return NULL;
 }
 
-static inline struct param_d *bobject_add_param_mac(bobject_t bobj,
+static inline struct param_d *bobject_add_param_ethaddr(bobject_t bobj,
 						const char *name,
 						int (*set)(struct param_d *p, void *priv),
 						int (*get)(struct param_d *p, void *priv),
-						u8 *mac, void *priv)
+						struct ethaddr *ethaddr, void *priv)
 {
 	return NULL;
 }
@@ -449,7 +450,7 @@ static inline struct param_d *bobject_add_param_bitmask_ro(bobject_t bobj,
 #define dev_add_param_tristate_ro	bobject_add_param_tristate_ro
 #define dev_add_param_bitmask		bobject_add_param_bitmask
 #define dev_add_param_ip		bobject_add_param_ip
-#define dev_add_param_mac		bobject_add_param_mac
+#define dev_add_param_ethaddr		bobject_add_param_ethaddr
 #define dev_add_param_file_list		bobject_add_param_file_list
 #define dev_add_param_uuid		bobject_add_param_uuid
 #define dev_add_param_guid		bobject_add_param_guid

@@ -168,7 +168,7 @@ static unsigned long eqos_get_csr_clk_rate_tegra186(struct eqos *eqos)
 	return clk_get_rate(to_tegra186(eqos)->clks[CLK_SLAVE_BUS].clk);
 }
 
-static int eqos_set_ethaddr_tegra186(struct eth_device *edev, const unsigned char *mac)
+static int eqos_set_ethaddr_tegra186(struct eth_device *edev, const struct ethaddr *ethaddr)
 {
 	struct eqos *eqos = edev->priv;
 
@@ -180,8 +180,8 @@ static int eqos_set_ethaddr_tegra186(struct eth_device *edev, const unsigned cha
 	 * hangs may occur. This check prevents that.
 	 *
 	 * A simple solution to this problem would be to not implement
-	 * write_hwaddr(), since start() always writes the MAC address into HW
-	 * anyway. However, it is desirable to implement write_hwaddr() to
+	 * set_ethaddr(), since start() always writes the MAC address into HW
+	 * anyway. However, it is desirable to implement set_ethaddr() to
 	 * support the case of SW that runs subsequent to U-Boot which expects
 	 * the MAC address to already be programmed into the EQoS registers,
 	 * which must happen irrespective of whether the U-Boot user (or
@@ -196,11 +196,11 @@ static int eqos_set_ethaddr_tegra186(struct eth_device *edev, const unsigned cha
 	 */
 
 	if (!edev->active) {
-		memcpy(eqos->macaddr, mac, 6);
+		eqos->ethaddr = *ethaddr;
 		return 0;
 	}
 
-	return eqos_set_ethaddr(edev, mac);
+	return eqos_set_ethaddr(edev, ethaddr);
 }
 
 static int eqos_init_tegra186(struct device *dev, struct eqos *eqos)

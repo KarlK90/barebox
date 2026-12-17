@@ -148,7 +148,7 @@ struct ocotp_priv;
 struct imx_ocotp_data {
 	int nregs;
 	u32 (*addr_to_offset)(u32 addr);
-	void (*format_mac)(u8 *dst, const u8 *src,
+	void (*format_ethaddr)(u8 *dst, const u8 *src,
 			   enum imx_ocotp_format_mac_direction dir);
 	int (*set_timing)(struct ocotp_priv *priv);
 	int (*fuse_read)(struct ocotp_priv *priv, u32 addr, u32 *pdata);
@@ -163,7 +163,7 @@ struct imx_ocotp_data {
 };
 
 struct ocotp_priv_ethaddr {
-	char value[MAC_BYTES];
+	struct ethaddr value;
 	struct regmap *map;
 	u8 offset;
 	const struct imx_ocotp_data *data;
@@ -697,7 +697,7 @@ int imx_ocotp_field_return_locked(void)
 	return -ENOSYS;
 }
 
-static void imx_ocotp_format_mac(u8 *dst, const u8 *src,
+static void imx_ocotp_format_ethaddr(u8 *dst, const u8 *src,
 				 enum imx_ocotp_format_mac_direction dir)
 {
 	/*
@@ -712,7 +712,7 @@ static void imx_ocotp_format_mac(u8 *dst, const u8 *src,
 	dst[0] = src[5];
 }
 
-static void vf610_ocotp_format_mac(u8 *dst, const u8 *src,
+static void vf610_ocotp_format_ethaddr(u8 *dst, const u8 *src,
 				   enum imx_ocotp_format_mac_direction dir)
 {
 	switch (dir) {
@@ -735,9 +735,9 @@ static void vf610_ocotp_format_mac(u8 *dst, const u8 *src,
 	}
 }
 
-static int imx_ocotp_read_mac(const struct imx_ocotp_data *data,
+static int imx_ocotp_read_ethaddr(const struct imx_ocotp_data *data,
 			      struct regmap *map, unsigned int offset,
-			      u8 mac[])
+			      struct ethaddr *ethaddr)
 {
 	u8 buf[MAC_BYTES];
 	int ret;
@@ -748,24 +748,24 @@ static int imx_ocotp_read_mac(const struct imx_ocotp_data *data,
 		return ret;
 
 	if (offset != IMX6UL_MAC_OFFSET_1 && offset != IMX8MP_MAC_OFFSET_1)
-		data->format_mac(mac, buf, OCOTP_HW_TO_MAC);
+		data->format_ethaddr(ethaddr->addr, buf, OCOTP_HW_TO_MAC);
 	else
-		data->format_mac(mac, buf + 2, OCOTP_HW_TO_MAC);
+		data->format_ethaddr(ethaddr->addr, buf + 2, OCOTP_HW_TO_MAC);
 
 	return 0;
 }
 
-static int imx_ocotp_get_mac(struct param_d *param, void *priv)
+static int imx_ocotp_get_ethaddr(struct param_d *param, void *priv)
 {
 	struct ocotp_priv_ethaddr *ethaddr = priv;
 
-	return imx_ocotp_read_mac(ethaddr->data, ethaddr->map, ethaddr->offset,
-				  ethaddr->value);
+	return imx_ocotp_read_ethaddr(ethaddr->data, ethaddr->map, ethaddr->offset,
+				  &ethaddr->value);
 }
 
-static int imx_ocotp_set_mac(struct param_d *param, void *priv)
+static int imx_ocotp_set_ethaddr(struct param_d *param, void *priv)
 {
-	char buf[MAC_BYTES];
+	u8 buf[MAC_BYTES];
 	struct ocotp_priv_ethaddr *ethaddr = priv;
 	int ret;
 
@@ -775,10 +775,10 @@ static int imx_ocotp_set_mac(struct param_d *param, void *priv)
 
 	if (ethaddr->offset != IMX6UL_MAC_OFFSET_1 &&
 	    ethaddr->offset != IMX8MP_MAC_OFFSET_1)
-		ethaddr->data->format_mac(buf, ethaddr->value,
+		ethaddr->data->format_ethaddr(buf, ethaddr->value.addr,
 					  OCOTP_MAC_TO_HW);
 	else
-		ethaddr->data->format_mac(buf + 2, ethaddr->value,
+		ethaddr->data->format_ethaddr(buf + 2, ethaddr->value.addr,
 					  OCOTP_MAC_TO_HW);
 
 	return regmap_bulk_write(ethaddr->map, ethaddr->offset,
@@ -813,7 +813,7 @@ static void imx_ocotp_fixup_dt_cell_info(struct nvmem_device *nvmem,
 
 static int imx_ocotp_init_dt(struct ocotp_priv *priv)
 {
-	char mac[MAC_BYTES];
+	struct ethaddr ethaddr;
 	const __be32 *prop;
 	struct device_node *node = priv->dev.parent->of_node;
 	u32 tester3, tester4;
@@ -833,12 +833,12 @@ static int imx_ocotp_init_dt(struct ocotp_priv *priv)
 		rnode = of_find_node_by_phandle(phandle);
 		offset = be32_to_cpup(prop++);
 
-		if (imx_ocotp_read_mac(priv->data, priv->map,
+		if (imx_ocotp_read_ethaddr(priv->data, priv->map,
 				       OCOTP_OFFSET_TO_ADDR(offset),
-				       mac))
+				       &ethaddr))
 			continue;
 
-		of_eth_register_ethaddr(rnode, mac);
+		of_eth_register_ethaddr(rnode, &ethaddr);
 	}
 
 	if (!of_property_read_bool(node, "barebox,feature-controller"))
@@ -959,18 +959,18 @@ static int imx_ocotp_probe(struct device *dev)
 			ethaddr->offset = priv->data->mac_offsets[i];
 			ethaddr->data = data;
 
-			dev_add_param_mac(&priv->dev, xasprintf("mac_addr%d", i),
-					  imx_ocotp_set_mac, imx_ocotp_get_mac,
-					  ethaddr->value, ethaddr);
+			dev_add_param_ethaddr(&priv->dev, xasprintf("mac_addr%d", i),
+					  imx_ocotp_set_ethaddr, imx_ocotp_get_ethaddr,
+					  &ethaddr->value, ethaddr);
 		}
 
 		/*
 		 * Alias to mac_addr0 for backwards compatibility
 		 */
 		ethaddr = &priv->ethaddr[0];
-		dev_add_param_mac(&priv->dev, "mac_addr",
-				  imx_ocotp_set_mac, imx_ocotp_get_mac,
-				  ethaddr->value, ethaddr);
+		dev_add_param_ethaddr(&priv->dev, "mac_addr",
+				  imx_ocotp_set_ethaddr, imx_ocotp_get_ethaddr,
+				  &ethaddr->value, ethaddr);
 	}
 
 	imx_ocotp_set_unique_machine_id();
@@ -1018,7 +1018,7 @@ static struct imx_ocotp_data imx6q_ocotp_data = {
 	.addr_to_offset = imx6q_addr_to_offset,
 	.mac_offsets_num = 1,
 	.mac_offsets = { MAC_OFFSET_0 },
-	.format_mac = imx_ocotp_format_mac,
+	.format_ethaddr = imx_ocotp_format_ethaddr,
 	.set_timing = imx6_ocotp_set_timing,
 	.fuse_blow = imx6_fuse_blow_addr,
 	.fuse_read = imx6_fuse_read_addr,
@@ -1031,7 +1031,7 @@ static struct imx_ocotp_data imx6sl_ocotp_data = {
 	.addr_to_offset = imx6sl_addr_to_offset,
 	.mac_offsets_num = 1,
 	.mac_offsets = { MAC_OFFSET_0 },
-	.format_mac = imx_ocotp_format_mac,
+	.format_ethaddr = imx_ocotp_format_ethaddr,
 	.set_timing = imx6_ocotp_set_timing,
 	.fuse_blow = imx6_fuse_blow_addr,
 	.fuse_read = imx6_fuse_read_addr,
@@ -1044,7 +1044,7 @@ static struct imx_ocotp_data imx6ul_ocotp_data = {
 	.addr_to_offset = imx6q_addr_to_offset,
 	.mac_offsets_num = 2,
 	.mac_offsets = { MAC_OFFSET_0, IMX6UL_MAC_OFFSET_1 },
-	.format_mac = imx_ocotp_format_mac,
+	.format_ethaddr = imx_ocotp_format_ethaddr,
 	.set_timing = imx6_ocotp_set_timing,
 	.fuse_blow = imx6_fuse_blow_addr,
 	.fuse_read = imx6_fuse_read_addr,
@@ -1057,7 +1057,7 @@ static struct imx_ocotp_data imx6ull_ocotp_data = {
 	.addr_to_offset = imx6q_addr_to_offset,
 	.mac_offsets_num = 2,
 	.mac_offsets = { MAC_OFFSET_0, IMX6UL_MAC_OFFSET_1 },
-	.format_mac = imx_ocotp_format_mac,
+	.format_ethaddr = imx_ocotp_format_ethaddr,
 	.set_timing = imx6_ocotp_set_timing,
 	.fuse_blow = imx6_fuse_blow_addr,
 	.fuse_read = imx6_fuse_read_addr,
@@ -1070,7 +1070,7 @@ static struct imx_ocotp_data vf610_ocotp_data = {
 	.addr_to_offset = vf610_addr_to_offset,
 	.mac_offsets_num = 2,
 	.mac_offsets = { MAC_OFFSET_0, MAC_OFFSET_1 },
-	.format_mac = vf610_ocotp_format_mac,
+	.format_ethaddr = vf610_ocotp_format_ethaddr,
 	.set_timing = imx6_ocotp_set_timing,
 	.fuse_blow = imx6_fuse_blow_addr,
 	.fuse_read = imx6_fuse_read_addr,
@@ -1093,7 +1093,7 @@ static struct imx_ocotp_data imx8mp_ocotp_data = {
 	.addr_to_offset = imx6sl_addr_to_offset,
 	.mac_offsets_num = 2,
 	.mac_offsets = { 0x90, 0x94 },
-	.format_mac = imx_ocotp_format_mac,
+	.format_ethaddr = imx_ocotp_format_ethaddr,
 	.feat = &imx8mp_featctrl_data,
 	.set_timing = imx6_ocotp_set_timing,
 	.fuse_blow = imx6_fuse_blow_addr,
@@ -1109,7 +1109,7 @@ static struct imx_ocotp_data imx8mq_ocotp_data = {
 	.addr_to_offset = imx6sl_addr_to_offset,
 	.mac_offsets_num = 1,
 	.mac_offsets = { 0x90 },
-	.format_mac = imx_ocotp_format_mac,
+	.format_ethaddr = imx_ocotp_format_ethaddr,
 	.set_timing = imx6_ocotp_set_timing,
 	.fuse_blow = imx6_fuse_blow_addr,
 	.fuse_read = imx6_fuse_read_addr,
@@ -1126,7 +1126,7 @@ static struct imx_ocotp_data imx8mm_ocotp_data = {
 	.addr_to_offset = imx6sl_addr_to_offset,
 	.mac_offsets_num = 1,
 	.mac_offsets = { 0x90 },
-	.format_mac = imx_ocotp_format_mac,
+	.format_ethaddr = imx_ocotp_format_ethaddr,
 	.set_timing = imx6_ocotp_set_timing,
 	.fuse_blow = imx6_fuse_blow_addr,
 	.fuse_read = imx6_fuse_read_addr,
@@ -1147,7 +1147,7 @@ static struct imx_ocotp_data imx8mn_ocotp_data = {
 	.addr_to_offset = imx6sl_addr_to_offset,
 	.mac_offsets_num = 1,
 	.mac_offsets = { 0x90 },
-	.format_mac = imx_ocotp_format_mac,
+	.format_ethaddr = imx_ocotp_format_ethaddr,
 	.set_timing = imx6_ocotp_set_timing,
 	.fuse_blow = imx6_fuse_blow_addr,
 	.fuse_read = imx6_fuse_read_addr,
@@ -1163,7 +1163,7 @@ static struct imx_ocotp_data imx7d_ocotp_data = {
 	.addr_to_offset = imx6sl_addr_to_offset,
 	.mac_offsets_num = 1,
 	.mac_offsets = { MAC_OFFSET_0, IMX6UL_MAC_OFFSET_1 },
-	.format_mac = imx_ocotp_format_mac,
+	.format_ethaddr = imx_ocotp_format_ethaddr,
 	.set_timing = imx7_ocotp_set_timing,
 	.fuse_blow = imx7_fuse_blow_addr,
 	.fuse_read = imx7_fuse_read_addr,

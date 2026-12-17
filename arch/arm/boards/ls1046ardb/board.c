@@ -93,6 +93,7 @@ static struct nxid *nxp_nxid_read(const char *filename, unsigned int offset)
 	 */
 	while (1) {
 		struct device_node *np;
+		struct ethaddr ethaddr;
 		char alias[sizeof("ethernetxxx")];
 
 		sprintf(alias, "ethernet%d", n);
@@ -105,7 +106,8 @@ static struct nxid *nxp_nxid_read(const char *filename, unsigned int offset)
 		if (!of_device_is_available(np))
 			continue;
 
-		of_eth_register_ethaddr(np, (char *)nxid->mac[i]);
+		ethaddr = ethaddr_from_bytes(nxid->mac[i]);
+		of_eth_register_ethaddr(np, &ethaddr);
 
 		i++;
 

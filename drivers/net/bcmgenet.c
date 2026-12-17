@@ -175,7 +175,7 @@ struct bcmgenet_eth_priv {
 	struct mii_bus miibus;
 	struct eth_device edev;
 	struct device *dev;
-	unsigned char addr[6];
+	struct ethaddr ethaddr;
 };
 
 static void bcmgenet_umac_reset(struct bcmgenet_eth_priv *priv)
@@ -215,9 +215,9 @@ static void bcmgenet_umac_reset(struct bcmgenet_eth_priv *priv)
 	writel(1, (priv->mac_reg + RBUF_TBUF_SIZE_CTRL));
 }
 
-static int __bcmgenet_set_hwaddr(struct bcmgenet_eth_priv *priv)
+static int bcmgenet_set_hw_addr(struct bcmgenet_eth_priv *priv)
 {
-	const unsigned char *addr = priv->addr;
+	const u8 *addr = priv->ethaddr.addr;
 	u32 reg;
 
 	reg = addr[0] << 24 | addr[1] << 16 | addr[2] << 8 | addr[3];
@@ -229,18 +229,18 @@ static int __bcmgenet_set_hwaddr(struct bcmgenet_eth_priv *priv)
 	return 0;
 }
 
-static int bcmgenet_set_hwaddr(struct eth_device *dev, const unsigned char *addr)
+static int bcmgenet_set_mac_addr(struct eth_device *dev, const struct ethaddr *ethaddr)
 {
 	struct bcmgenet_eth_priv *priv = dev->priv;
 
-	memcpy(priv->addr, addr, 6);
+	priv->ethaddr = *ethaddr;
 
-	__bcmgenet_set_hwaddr(priv);
+	bcmgenet_set_hw_addr(priv);
 
 	return 0;
 }
 
-static int bcmgenet_get_hwaddr(struct eth_device *edev, unsigned char *mac)
+static int bcmgenet_get_ethaddr(struct eth_device *edev, struct ethaddr *ethaddr)
 {
 	return -1;
 }
@@ -449,7 +449,7 @@ static int bcmgenet_gmac_eth_start(struct eth_device *edev)
 
 	bcmgenet_umac_reset(priv);
 
-	__bcmgenet_set_hwaddr(priv);
+	bcmgenet_set_hw_addr(priv);
 
 	/* Disable RX/TX DMA and flush TX queues */
 	bcmgenet_disable_dma(priv);
@@ -541,8 +541,8 @@ static int bcmgenet_probe(struct device *dev)
 	edev->open = bcmgenet_gmac_eth_start;
 	edev->send = bcmgenet_gmac_eth_send;
 	edev->recv = bcmgenet_gmac_eth_recv;
-	edev->get_ethaddr = bcmgenet_get_hwaddr;
-	edev->set_ethaddr = bcmgenet_set_hwaddr;
+	edev->get_ethaddr = bcmgenet_get_ethaddr;
+	edev->set_ethaddr = bcmgenet_set_mac_addr;
 	edev->parent = dev;
 	edev->priv = priv;
 	dev->priv = priv;

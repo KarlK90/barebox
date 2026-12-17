@@ -118,10 +118,13 @@ ar231x_cksum16(u8 *data, int size)
 static void
 ar231x_check_mac(u8 *addr)
 {
-	if (!is_valid_ether_addr(addr)) {
+	struct ethaddr ethaddr = ethaddr_from_bytes(addr);
+
+	if (!is_valid_ethaddr(&ethaddr)) {
 		pr_warn("config: no valid mac was found. "
 				"Generating random mac: ");
-		random_ether_addr(addr);
+		random_ethaddr(&ethaddr);
+		memcpy(addr, ethaddr.addr, ETH_ALEN);
 		ar231x_print_mac(addr);
 	}
 }

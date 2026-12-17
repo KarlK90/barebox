@@ -172,7 +172,7 @@ struct cpsw_priv {
 	u32				version;
 	struct cpsw_platform_data	data;
 	int				host_port;
-	uint8_t				mac_addr[6];
+	struct ethaddr			ethaddr;
 
 	struct cpsw_regs		*regs;
 	void				*dma_regs;
@@ -503,7 +503,7 @@ static inline void soft_reset(struct cpsw_priv *priv, void *reg)
 			 ((mac)[2] << 16) | ((mac)[3] << 24))
 #define mac_lo(mac)	(((mac)[4] << 0) | ((mac)[5] << 8))
 
-static int cpsw_get_hwaddr(struct eth_device *edev, unsigned char *mac)
+static int cpsw_get_ethaddr(struct eth_device *edev, struct ethaddr *ethaddr)
 {
 	struct cpsw_slave *slave = edev->priv;
 
@@ -512,17 +512,17 @@ static int cpsw_get_hwaddr(struct eth_device *edev, unsigned char *mac)
 	return -1;
 }
 
-static int cpsw_set_hwaddr(struct eth_device *edev, const unsigned char *mac)
+static int cpsw_set_ethaddr(struct eth_device *edev, const struct ethaddr *ethaddr)
 {
 	struct cpsw_slave *slave = edev->priv;
 	struct cpsw_priv *priv = slave->cpsw;
 
 	dev_dbg(&slave->dev, "* %s\n", __func__);
 
-	memcpy(&priv->mac_addr, mac, sizeof(priv->mac_addr));
+	priv->ethaddr = *ethaddr;
 
-	writel(mac_hi(mac), &slave->regs->sa_hi);
-	writel(mac_lo(mac), &slave->regs->sa_lo);
+	writel(mac_hi(ethaddr->addr), &slave->regs->sa_hi);
+	writel(mac_lo(ethaddr->addr), &slave->regs->sa_lo);
 
 	return 0;
 }
@@ -602,7 +602,7 @@ static void cpsw_slave_init(struct cpsw_slave *slave, struct cpsw_priv *priv)
 	/* add broadcast address */
 	cpsw_ale_add_mcast(priv, ethbdaddr, BIT(priv->host_port), ALE_VLAN,
 			   slave->port_vlan, 0);
-	cpsw_ale_add_ucast(priv, priv->mac_addr, priv->host_port,
+	cpsw_ale_add_ucast(priv, priv->ethaddr.addr, priv->host_port,
 			   ALE_SECURE | ALE_VLAN,
 			   slave->port_vlan);
 }
@@ -925,8 +925,8 @@ static int cpsw_slave_setup(struct cpsw_slave *slave, int slave_num,
 	edev->halt	= cpsw_halt;
 	edev->send	= cpsw_send;
 	edev->recv	= cpsw_recv;
-	edev->get_ethaddr = cpsw_get_hwaddr;
-	edev->set_ethaddr = cpsw_set_hwaddr;
+	edev->get_ethaddr = cpsw_get_ethaddr;
+	edev->set_ethaddr = cpsw_set_ethaddr;
 
 	ret = eth_register(edev);
 	if (ret)

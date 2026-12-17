@@ -24,7 +24,8 @@
 static void set_mac_addr(void)
 {
 	uint32_t hwaddr_prefix;
-	u8 *hwaddr = NULL;
+	struct ethaddr ethaddr;
+	u8 *data;
 	struct device_node *np;
 
 	np = of_find_node_by_alias(NULL, "ethernet0");
@@ -33,25 +34,26 @@ static void set_mac_addr(void)
 		return;
 	}
 
-	hwaddr = nvmem_cell_get_and_read(np, "mac-address", ETH_ALEN);
-	if (IS_ERR(hwaddr)) {
+	data = nvmem_cell_get_and_read(np, "mac-address", ETH_ALEN);
+	if (IS_ERR(data)) {
 		pr_warn("can't read NVMEM cell\n");
 		return;
 	}
 
-	pr_debug("MAC address: %pM\n", hwaddr);
+	ethaddr = ethaddr_from_bytes(data);
+	free(data);
+
+	pr_debug("MAC address: %pM\n", ethaddr.addr);
 
 	/* check vendor prefix and set the environment variable */
-	hwaddr_prefix = (hwaddr[0] << 16) | (hwaddr[1] << 8) | (hwaddr[2]);
+	hwaddr_prefix = (ethaddr.addr[0] << 16) | (ethaddr.addr[1] << 8) | (ethaddr.addr[2]);
 	if (hwaddr_prefix == ENCLUSTRA_PREFIX) {
-		eth_register_ethaddr(0, hwaddr);
-		eth_addr_inc(hwaddr); /* calculate 2nd, consecutive MAC address */
-		eth_register_ethaddr(1, hwaddr);
+		eth_register_ethaddr(0, &ethaddr);
+		ethaddr_inc(&ethaddr); /* calculate 2nd, consecutive MAC address */
+		eth_register_ethaddr(1, &ethaddr);
 	} else {
 		pr_err("Invalid MAC address vendor prefix\n");
 	}
-
-	free(hwaddr);
 }
 
 /*

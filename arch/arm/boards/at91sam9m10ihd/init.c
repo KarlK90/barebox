@@ -88,8 +88,8 @@ static struct macb_platform_data macb_pdata = {
 
 static void ek_add_device_eth(void)
 {
-	if (w1_local_mac_address_register(0, "tml", "w1-2d-0"))
-		w1_local_mac_address_register(0, "tml", "w1-23-0");
+	if (w1_local_ethaddr_register(0, "tml", "w1-2d-0"))
+		w1_local_ethaddr_register(0, "tml", "w1-23-0");
 
 	at91_add_device_eth(0, &macb_pdata);
 }

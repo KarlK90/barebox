@@ -190,6 +190,7 @@ static int prt_imx6_set_mac(struct prt_imx6_priv *priv,
 {
 	struct device *dev = priv->dev;
 	struct device_node *node;
+	struct ethaddr ethaddr;
 
 	node = of_find_node_by_alias(of_get_root_node(), "ethernet0");
 	if (!node) {
@@ -200,13 +201,14 @@ static int prt_imx6_set_mac(struct prt_imx6_priv *priv,
 	if (!of_device_is_available(node))
 		return 0;
 
-	if (!is_valid_ether_addr(&rfid->mac[0])) {
-		dev_err(dev, "bad MAC addr: %pM\n", &rfid->mac[0]);
+	ethaddr = ethaddr_from_bytes(rfid->mac);
+	if (!is_valid_ethaddr(&ethaddr)) {
+		dev_err(dev, "bad MAC addr: %pM\n", ethaddr.addr);
 
 		return -EILSEQ;
 	}
 
-	of_eth_register_ethaddr(node, &rfid->mac[0]);
+	of_eth_register_ethaddr(node, &ethaddr);
 
 	return 0;
 }

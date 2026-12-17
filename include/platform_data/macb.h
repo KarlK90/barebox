@@ -19,12 +19,15 @@
 
 #include <linux/phy.h>
 
+struct eth_device;
+struct ethaddr;
+
 struct macb_platform_data {
 	unsigned int phy_flags;
 	unsigned int flags;
 	int phy_addr;
 	phy_interface_t phy_interface;
-	int (*get_ethaddr)(struct eth_device*, unsigned char *adr);
+	int (*get_ethaddr)(struct eth_device *edev, struct ethaddr *ethaddr);
 };
 
 #endif

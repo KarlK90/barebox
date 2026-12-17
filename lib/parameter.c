@@ -933,32 +933,31 @@ struct param_d *bobject_add_param_ip(bobject_t _bobj, const char *name,
 
 struct param_mac {
 	struct param_d param;
-	char *mac;
+	struct ethaddr *ethaddr;
 	u8 mac_str[sizeof("xx:xx:xx:xx:xx:xx")];
 	int (*set)(struct param_d *p, void *priv);
 	int (*get)(struct param_d *p, void *priv);
 };
 
-int string_to_ethaddr(const char *str, u8 enetaddr[6]);
 
-static inline struct param_mac *to_param_mac(struct param_d *p)
+static inline struct param_mac *to_param_ethaddr(struct param_d *p)
 {
 	return container_of(p, struct param_mac, param);
 }
 
-static int param_mac_set(struct bobject *bobj, struct param_d *p,
+static int param_ethaddr_set(struct bobject *bobj, struct param_d *p,
 			 const char *val)
 {
-	struct param_mac *pm = to_param_mac(p);
-	char mac_save[6];
+	struct param_mac *pm = to_param_ethaddr(p);
+	struct ethaddr saved_ethaddr;
 	int ret;
 
 	if (!val)
 		return -EINVAL;
 
-	memcpy(mac_save, pm->mac, 6);
+	saved_ethaddr = *pm->ethaddr;
 
-	ret = string_to_ethaddr(val, pm->mac);
+	ret = string_to_ethaddr(val, pm->ethaddr);
 	if (ret)
 		goto out;
 
@@ -971,14 +970,14 @@ static int param_mac_set(struct bobject *bobj, struct param_d *p,
 
 	return 0;
 out:
-	memcpy(pm->mac, mac_save, 6);
+	*pm->ethaddr = saved_ethaddr;
 
 	return ret;
 }
 
-static const char *param_mac_get(struct bobject *bobj, struct param_d *p)
+static const char *param_ethaddr_get(struct bobject *bobj, struct param_d *p)
 {
-	struct param_mac *pm = to_param_mac(p);
+	struct param_mac *pm = to_param_ethaddr(p);
 	int ret;
 
 	if (pm->get) {
@@ -987,22 +986,22 @@ static const char *param_mac_get(struct bobject *bobj, struct param_d *p)
 			return NULL;
 	}
 
-	sprintf(p->value, "%pM", pm->mac);
+	sprintf(p->value, "%pM", pm->ethaddr->addr);
 
 	return p->value;
 }
 
-struct param_d *bobject_add_param_mac(bobject_t _bobj, const char *name,
+struct param_d *bobject_add_param_ethaddr(bobject_t _bobj, const char *name,
 				  int (*set)(struct param_d *p, void *priv),
 				  int (*get)(struct param_d *p, void *priv),
-				  u8 *mac, void *priv)
+				  struct ethaddr *ethaddr, void *priv)
 {
 	struct bobject *bobj = _bobj.bobj;
 	struct param_mac *pm;
 	int ret;
 
 	pm = xzalloc(sizeof(*pm));
-	pm->mac = mac;
+	pm->ethaddr = ethaddr;
 	pm->set = set;
 	pm->get = get;
 	pm->param.driver_priv = priv;
@@ -1010,7 +1009,7 @@ struct param_d *bobject_add_param_mac(bobject_t _bobj, const char *name,
 	pm->param.type = PARAM_TYPE_MAC;
 
 	ret = __bobject_add_param(&pm->param, bobj, name,
-			param_mac_set, param_mac_get, 0);
+			param_ethaddr_set, param_ethaddr_get, 0);
 	if (ret) {
 		free(pm);
 		return ERR_PTR(ret);

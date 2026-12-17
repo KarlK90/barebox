@@ -97,11 +97,11 @@ static int ek_register_mac_address(void)
 	if (!of_machine_is_compatible("atmel,at91sam9x5ek"))
 		return 0;
 
-	ret = w1_local_mac_address_register(0, "tml", "w1-2d-0");
+	ret = w1_local_ethaddr_register(0, "tml", "w1-2d-0");
 	if (!ret)
 		return ret;
 
-	return w1_local_mac_address_register(0, "tml", "w1-23-0");
+	return w1_local_ethaddr_register(0, "tml", "w1-23-0");
 }
 late_initcall(ek_register_mac_address);
 

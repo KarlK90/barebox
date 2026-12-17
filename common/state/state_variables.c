@@ -271,17 +271,15 @@ out:
 	return ERR_PTR(ret);
 }
 
-static int state_mac_export(struct state_variable *var,
+static int state_ethaddr_export(struct state_variable *var,
 			    struct device_node *node, enum state_convert conv)
 {
-	struct state_mac *mac = to_state_mac(var);
+	struct state_mac *mac = to_state_ethaddr(var);
 	int ret;
 
-	if (!is_zero_ether_addr(mac->value_default)) {
+	if (!is_zero_ethaddr(&mac->value_default)) {
 		ret = of_property_write_u8_array(node, "default",
-						 mac->value_default,
-						 ARRAY_SIZE(mac->
-							    value_default));
+						 mac->value_default.addr, ETH_ALEN);
 		if (ret)
 			return ret;
 	}
@@ -289,24 +287,21 @@ static int state_mac_export(struct state_variable *var,
 	if (conv == STATE_CONVERT_FIXUP)
 		return 0;
 
-	return of_property_write_u8_array(node, "value", mac->value,
-					  ARRAY_SIZE(mac->value));
+	return of_property_write_u8_array(node, "value", mac->value.addr, ETH_ALEN);
 }
 
-static int state_mac_import(struct state_variable *sv, struct device_node *node)
+static int state_ethaddr_import(struct state_variable *sv, struct device_node *node)
 {
-	struct state_mac *mac = to_state_mac(sv);
+	struct state_mac *mac = to_state_ethaddr(sv);
 
-	of_property_read_u8_array(node, "default", mac->value_default,
-				  ARRAY_SIZE(mac->value_default));
-	if (of_property_read_u8_array(node, "value", mac->value,
-				      ARRAY_SIZE(mac->value)))
-		memcpy(mac->value, mac->value_default, ARRAY_SIZE(mac->value));
+	of_property_read_u8_array(node, "default", mac->value_default.addr, ETH_ALEN);
+	if (of_property_read_u8_array(node, "value", mac->value.addr, ETH_ALEN))
+		mac->value = mac->value_default;
 
 	return 0;
 }
 
-static struct state_variable *state_mac_create(struct state *state,
+static struct state_variable *state_ethaddr_create(struct state *state,
 					       const char *name,
 					       struct device_node *node,
 					       const struct variable_type *vtype)
@@ -318,12 +313,12 @@ static struct state_variable *state_mac_create(struct state *state,
 	mac = xzalloc(sizeof(*mac));
 
 	mac->var.type = vtype;
-	mac->var.size = ARRAY_SIZE(mac->value);
-	mac->var.raw = mac->value;
+	mac->var.size = ETH_ALEN;
+	mac->var.raw = mac->value.addr;
 	mac->var.state = state;
 
-	param = dev_add_param_mac(&state->dev, name, state_set_dirty,
-				       NULL, mac->value, &mac->var);
+	param = dev_add_param_ethaddr(&state->dev, name, state_set_dirty,
+				  NULL, &mac->value, &mac->var);
 	if (IS_ERR(param)) {
 		ret = PTR_ERR(param);
 		goto out;
@@ -473,9 +468,9 @@ static struct variable_type types[] = {
 	}, {
 		.type_name = "mac",
 		.type = STATE_VARIABLE_TYPE_MAC,
-		.export = state_mac_export,
-		.import = state_mac_import,
-		.create = state_mac_create,
+		.export = state_ethaddr_export,
+		.import = state_ethaddr_import,
+		.create = state_ethaddr_create,
 	}, {
 		.type_name = "string",
 		.type = STATE_VARIABLE_TYPE_STRING,

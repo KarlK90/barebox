@@ -3,6 +3,7 @@
 #include <linux/types.h>
 #include <linux/list.h>
 #include <linux/err.h>
+#include <linux/if_ether.h>
 #include <driver.h>
 
 struct state;
@@ -182,8 +183,8 @@ struct state_enum32 {
  */
 struct state_mac {
 	struct state_variable var;
-	uint8_t value[6];
-	uint8_t value_default[6];
+	struct ethaddr value;
+	struct ethaddr value_default;
 };
 
 /*
@@ -244,7 +245,7 @@ static inline struct state_enum32 *to_state_enum32(struct state_variable *s)
 	return container_of(s, struct state_enum32, var);
 }
 
-static inline struct state_mac *to_state_mac(struct state_variable *s)
+static inline struct state_mac *to_state_ethaddr(struct state_variable *s)
 {
 	return container_of(s, struct state_mac, var);
 }

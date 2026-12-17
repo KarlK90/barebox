@@ -34,12 +34,15 @@ extern int tlv_format_str(struct tlv_device *dev, struct tlv_mapping *map, u16 l
 extern int tlv_format_dec(struct tlv_device *dev, struct tlv_mapping *map, u16 len, const u8 *val);
 #define tlv_format_timestamp tlv_format_dec /* For timestamps since the UNIX epoch */
 extern int tlv_format_hex(struct tlv_device *dev, struct tlv_mapping *map, u16 len, const u8 *val);
-extern int tlv_format_mac(struct tlv_device *dev, struct tlv_mapping *map, u16 len, const u8 *val);
+extern int tlv_format_ethaddr(struct tlv_device *dev, struct tlv_mapping *map,
+			       u16 len, const u8 *val);
 extern int tlv_format_blob(struct tlv_device *dev, struct tlv_mapping *map, u16 len, const u8 *val);
 extern int tlv_handle_serial(struct tlv_device *dev, struct tlv_mapping *map, u16 len, const u8 *val);
 extern int tlv_bind_soc_uid(struct tlv_device *dev, struct tlv_mapping *map, u16 len, const u8 *val);
-extern int tlv_handle_eth_address(struct tlv_device *dev, struct tlv_mapping *map, u16 len, const u8 *val);
-extern int tlv_handle_eth_address_seq(struct tlv_device *dev, struct tlv_mapping *map, u16 len, const u8 *val);
+extern int tlv_handle_ethaddr(struct tlv_device *dev, struct tlv_mapping *map,
+			       u16 len, const u8 *val);
+extern int tlv_handle_ethaddr_seq(struct tlv_device *dev, struct tlv_mapping *map,
+				   u16 len, const u8 *val);
 
 struct tlv_decoder {
 	u32 magic;

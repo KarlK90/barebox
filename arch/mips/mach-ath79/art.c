@@ -18,7 +18,7 @@ struct ar9300_eeprom {
 	u8 mac_addr[6];
 };
 
-static int art_set_mac(struct device *dev, struct ar9300_eeprom *eeprom)
+static int art_set_mac(struct device *dev, const struct ethaddr *ethaddr)
 {
 	struct device_node *node = dev->of_node;
 	struct device_node *rnode;
@@ -31,7 +31,7 @@ static int art_set_mac(struct device *dev, struct ar9300_eeprom *eeprom)
 	if (!rnode)
 		return -ENOENT;
 
-	of_eth_register_ethaddr(rnode, &eeprom->mac_addr[0]);
+	of_eth_register_ethaddr(rnode, ethaddr);
 
 	return 0;
 }
@@ -40,6 +40,7 @@ static int art_read_mac(struct device *dev, const char *file)
 {
 	int fd, rbytes;
 	struct ar9300_eeprom eeprom;
+	struct ethaddr ethaddr;
 
 	fd = open_and_lseek(file, O_RDONLY, AR93000_EPPROM_OFFSET);
 	if (fd < 0) {
@@ -64,12 +65,13 @@ static int art_read_mac(struct device *dev, const char *file)
 	       eeprom.mac_addr[4],
 	       eeprom.mac_addr[5]);
 
-	if (!is_valid_ether_addr(&eeprom.mac_addr[0])) {
+	ethaddr = ethaddr_from_bytes(eeprom.mac_addr);
+	if (!is_valid_ethaddr(&ethaddr)) {
 		dev_err(dev, "bad MAC addr\n");
 		return -EILSEQ;
 	}
 
-	return art_set_mac(dev, &eeprom);
+	return art_set_mac(dev, &ethaddr);
 }
 
 static int art_probe(struct device *dev)

@@ -93,7 +93,7 @@ static void pm9263_phy_init(void)
 
 static void pm9263_add_device_eth(void)
 {
-	w1_local_mac_address_register(0, "ron", "w1-1-0");
+	w1_local_ethaddr_register(0, "ron", "w1-1-0");
 	pm9263_phy_init();
 	at91_add_device_eth(0, &macb_pdata);
 }

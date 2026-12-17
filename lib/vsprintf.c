@@ -276,7 +276,7 @@ static char *symbol_string(char *buf, const char *end, const void *ptr, int fiel
 }
 
 static noinline_for_stack
-char *mac_address_string(char *buf, const char *end, const u8 *addr, int field_width,
+char *ethaddr_string(char *buf, const char *end, const u8 *addr, int field_width,
 		      int precision, int flags, const char *fmt)
 {
 	char mac_addr[sizeof("xx:xx:xx:xx:xx:xx")];
@@ -616,7 +616,7 @@ static char *pointer(const char *fmt, char *buf, const char *end, const void *pt
 		break;
         case 'M':
 		/* Colon separated: 00:01:02:03:04:05 */
-		return mac_address_string(buf, end, ptr, field_width, precision, flags, fmt);
+		return ethaddr_string(buf, end, ptr, field_width, precision, flags, fmt);
 	case 'D':
 		if (IS_ENABLED(CONFIG_EFI_DEVICEPATH))
 			return device_path_string(buf, end, ptr, field_width, precision, flags);

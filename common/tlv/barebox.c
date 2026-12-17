@@ -20,7 +20,8 @@ int tlv_handle_serial(struct tlv_device *dev, struct tlv_mapping *map, u16 len, 
 	return 0;
 }
 
-int tlv_handle_eth_address(struct tlv_device *dev, struct tlv_mapping *map, u16 len, const u8 *val)
+int tlv_handle_ethaddr(struct tlv_device *dev, struct tlv_mapping *map,
+		       u16 len, const u8 *val)
 {
 	int ret;
 	int i;
@@ -29,30 +30,32 @@ int tlv_handle_eth_address(struct tlv_device *dev, struct tlv_mapping *map, u16 
 		return -EINVAL;
 
 	for (i = 0; i < len / ETH_ALEN; i++) {
-		eth_register_ethaddr(i, val + i * ETH_ALEN);
-		ret = tlv_format_mac(dev, map, ETH_ALEN, val + i * ETH_ALEN);
+		struct ethaddr ethaddr = ethaddr_from_bytes(val + i * ETH_ALEN);
+
+		eth_register_ethaddr(i, &ethaddr);
+		ret = tlv_format_ethaddr(dev, map, ETH_ALEN, ethaddr.addr);
 		if (ret < 0)
 			return ret;
 	}
 	return 0;
 }
 
-int tlv_handle_eth_address_seq(struct tlv_device *dev, struct tlv_mapping *map, u16 len, const u8 *val)
+int tlv_handle_ethaddr_seq(struct tlv_device *dev, struct tlv_mapping *map,
+			   u16 len, const u8 *val)
 {
-	u8 eth_addr[ETH_ALEN];
+	struct ethaddr ethaddr;
 	int eth_count;
 	int ret;
-
-	eth_count = *val;
 
 	if (len != 1 + ETH_ALEN)
 		return -EINVAL;
 
-	memcpy(eth_addr, val + 1, ETH_ALEN);
+	eth_count = *val;
+	ethaddr = ethaddr_from_bytes(val + 1);
 
-	for (int i = 0; i < eth_count; i++, eth_addr_inc(eth_addr)) {
-		eth_register_ethaddr(i, eth_addr);
-		ret = tlv_format_mac(dev, map, ETH_ALEN, eth_addr);
+	for (int i = 0; i < eth_count; i++, ethaddr_inc(&ethaddr)) {
+		eth_register_ethaddr(i, &ethaddr);
+		ret = tlv_format_ethaddr(dev, map, ETH_ALEN, ethaddr.addr);
 		if (ret < 0)
 			return ret;
 	}
@@ -129,7 +132,8 @@ static struct device_node *of_append_node(struct device_node *root, const char *
 #define TLV_MAX_ETH_ADDRESSES	256
 
 /* add a single address-<num> entry to the property */
-int tlv_format_mac(struct tlv_device *dev, struct tlv_mapping *map, u16 len, const u8 *val)
+int tlv_format_ethaddr(struct tlv_device *dev, struct tlv_mapping *map,
+		       u16 len, const u8 *val)
 {
 	struct device_node *np = tlv_of_node(dev);
 	struct property *pp;
@@ -206,9 +210,9 @@ struct tlv_mapping barebox_tlv_v1_mappings[] = {
 	/* Printed Circuit Board Assembly hardware release */
 	{ 0x0008, tlv_format_str, "pcba-hardware-release"},
 	/* A list of Ethernet addresses or a single Ethernet address */
-	{ 0x0011, tlv_handle_eth_address, "ethernet-address" },
+	{ 0x0011, tlv_handle_ethaddr, "ethernet-address" },
 	/* A sequence of subsequent Ethernet addresses, by number and starting address */
-	{ 0x0012, tlv_handle_eth_address_seq, "ethernet-address" },
+	{ 0x0012, tlv_handle_ethaddr_seq, "ethernet-address" },
 	/* Reject TLV if supplied binary data does not match UID SoC register */
 	{ 0x0024, tlv_bind_soc_uid, "bound-soc-uid"},
 	{ /* sentintel */ },

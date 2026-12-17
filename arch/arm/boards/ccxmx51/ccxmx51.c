@@ -232,6 +232,7 @@ postcore_initcall(ccxmx51_sdram_fixup);
 
 static __init int ccxmx51_init(void)
 {
+	struct ethaddr ethaddr;
 	char manloc = 'N';
 	u8 hwid[6];
 	int ret;
@@ -263,7 +264,8 @@ static __init int ccxmx51_init(void)
 		break;
 	}
 
-	eth_register_ethaddr(0, hwid);
+	ethaddr = ethaddr_from_bytes(hwid);
+	eth_register_ethaddr(0, &ethaddr);
 
 	boardserial = ((hwid[2] & 0x3f) << 24) | (hwid[3] << 16) | (hwid[4] << 8) | hwid[5];
 

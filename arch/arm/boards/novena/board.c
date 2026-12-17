@@ -76,10 +76,13 @@ static void novena_set_mac(struct novena_eeprom *eeprom)
 	struct device_node *dnode;
 
 	dnode = of_find_node_by_alias(of_get_root_node(), "ethernet0");
-	if (dnode)
-		of_eth_register_ethaddr(dnode, eeprom->mac);
-	else
+	if (dnode) {
+		struct ethaddr ethaddr = ethaddr_from_bytes(eeprom->mac);
+
+		of_eth_register_ethaddr(dnode, &ethaddr);
+	} else {
 		pr_err("Unable to find ethernet node\n");
+	}
 }
 
 static int novena_probe(struct device *dev)

@@ -36,21 +36,30 @@ int of_get_phy_mode(struct device_node *np)
 }
 EXPORT_SYMBOL_GPL(of_get_phy_mode);
 
-static int of_get_mac_addr(struct device_node *np, const char *name, u8 *addr)
+static int of_get_mac_addr(struct device_node *np, const char *name,
+			   struct ethaddr *ethaddr)
 {
-	struct property *pp = of_find_property(np, name, NULL);
+	struct ethaddr candidate_ethaddr;
+	const void *prop;
+	int len;
 
-	if (pp && pp->length == ETH_ALEN && is_valid_ether_addr(pp->value)) {
-		memcpy(addr, pp->value, ETH_ALEN);
-		return 0;
-	}
-	return -ENODEV;
+	prop = of_get_property(np, name, &len);
+	if (!prop || len != ETH_ALEN)
+		return -ENODEV;
+
+	candidate_ethaddr = ethaddr_from_bytes(prop);
+	if (!is_valid_ethaddr(&candidate_ethaddr))
+		return -ENODEV;
+
+	*ethaddr = candidate_ethaddr;
+	return 0;
 }
 
-int of_get_mac_addr_nvmem(struct device_node *np, u8 *addr)
+int of_get_mac_address_nvmem(struct device_node *np, struct ethaddr *ethaddr)
 {
 	struct nvmem_cell *cell;
-	void *mac;
+	struct ethaddr candidate_ethaddr;
+	void *buf;
 	size_t len;
 
 	if (!IS_ENABLED(CONFIG_NVMEM))
@@ -60,20 +69,24 @@ int of_get_mac_addr_nvmem(struct device_node *np, u8 *addr)
 	if (IS_ERR(cell))
 		return PTR_ERR(cell);
 
-	mac = nvmem_cell_read(cell, &len);
+	buf = nvmem_cell_read(cell, &len);
 	nvmem_cell_put(cell);
 
-	if (IS_ERR(mac))
-		return PTR_ERR(mac);
+	if (IS_ERR(buf))
+		return PTR_ERR(buf);
 
-	if (len != ETH_ALEN || !is_valid_ether_addr(mac)) {
-		kfree(mac);
+	if (len != ETH_ALEN) {
+		kfree(buf);
 		return -EINVAL;
 	}
 
-	memcpy(addr, mac, ETH_ALEN);
-	kfree(mac);
+	candidate_ethaddr = ethaddr_from_bytes(buf);
+	kfree(buf);
 
+	if (!is_valid_ethaddr(&candidate_ethaddr))
+		return -EINVAL;
+
+	*ethaddr = candidate_ethaddr;
 	return 0;
 }
 
@@ -97,24 +110,24 @@ int of_get_mac_addr_nvmem(struct device_node *np, u8 *addr)
  * this case, the real MAC is in 'local-mac-address', and 'mac-address' exists
  * but is all zeros.
 */
-int of_get_mac_address(struct device_node *np, u8 *addr)
+int of_get_mac_address(struct device_node *np, struct ethaddr *ethaddr)
 {
 	int ret;
 
 	if (!np)
 		return -ENODEV;
 
-	ret = of_get_mac_addr(np, "mac-address", addr);
+	ret = of_get_mac_addr(np, "mac-address", ethaddr);
 	if (!ret)
 		return 0;
 
-	ret = of_get_mac_addr(np, "local-mac-address", addr);
+	ret = of_get_mac_addr(np, "local-mac-address", ethaddr);
 	if (!ret)
 		return 0;
 
-	ret = of_get_mac_addr(np, "address", addr);
+	ret = of_get_mac_addr(np, "address", ethaddr);
 	if (!ret)
 		return 0;
 
-	return of_get_mac_addr_nvmem(np, addr);
+	return of_get_mac_address_nvmem(np, ethaddr);
 }
